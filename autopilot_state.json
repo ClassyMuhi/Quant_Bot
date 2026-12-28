@@ -1,0 +1,11 @@
+{
+  "total_cycles": 1,
+  "last_run_ist": "2026-12-29 00:03:27 IST",
+  "last_status": "SKIPPED_OUTSIDE_WINDOW (Pre-Market: Trading window opens at 09:30 IST)",
+  "last_trading_style": "INTRADAY",
+  "last_trades_placed": 0,
+  "last_actions": [],
+  "cash_balance": 449148.0,
+  "realized_pnl": 0.0,
+  "open_positions": 0
+}
