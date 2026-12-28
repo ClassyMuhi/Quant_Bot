@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quant_Bot | Live Cloud Dashboard (Read-Only)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        zinc: {
+                            950: '#09090b',
+                            900: '#18181b',
+                            850: '#202024',
+                            800: '#27272a',
+                            700: '#3f3f46',
+                        },
+                        emerald: { 500: '#10b981', 400: '#34d399' },
+                        rose: { 500: '#f43f5e', 400: '#fb7185' }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #e4e4e7;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #18181b; }
+        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+        .pill-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased text-sm">
+
+    <!-- Header -->
+    <header class="border-b border-zinc-800 bg-zinc-900/90 backdrop-blur sticky top-0 z-50 px-4 md:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="text-xl">⚡</span>
+            <div>
+                <h1 class="font-bold text-white tracking-tight flex items-center gap-2">
+                    Quant_Bot
+                    <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 font-mono font-semibold">CLOUD READ-ONLY</span>
+                </h1>
+                <p class="text-xs text-zinc-400">Live GitHub Actions Auto-Pilot Telemetry</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+            <div id="source-badge" class="px-2.5 py-1 rounded-full text-[11px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-300 flex items-center gap-1.5">
+                <span id="source-dot" class="w-2 h-2 rounded-full bg-amber-400 pill-pulse"></span>
+                <span id="source-text">CONNECTING...</span>
+            </div>
+            <button onclick="loadDashboard()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 border border-zinc-700 transition">
+                🔄 Refresh
+            </button>
+            <a href="https://github.com/ClassyMuhi/Quant_Bot/actions" target="_blank" rel="noopener"
+                class="px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-xs text-indigo-300 border border-indigo-500/30 transition">
+                ⚙️ Actions Logs
+            </a>
+        </div>
+    </header>
+
+    <main class="flex-1 p-4 md:p-6 space-y-6 max-w-7xl mx-auto w-full">
+
+        <!-- Auto-Pilot Cloud Status Bar -->
+        <section class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-lg">🤖</div>
+                <div>
+                    <div class="text-xs text-zinc-400">GitHub Actions Auto-Pilot</div>
+                    <div class="font-mono text-sm font-semibold text-white flex items-center gap-2">
+                        <span id="ap-status">Waiting for first run</span>
+                        <span id="ap-mode" class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-6 text-xs font-mono">
+                <div>
+                    <span class="text-zinc-500 block">Cycles</span>
+                    <span id="ap-cycles" class="text-white font-semibold">0</span>
+                </div>
+                <div>
+                    <span class="text-zinc-500 block">Last Run (IST)</span>
+                    <span id="ap-last-run" class="text-zinc-200">--</span>
+                </div>
+                <div>
+                    <span class="text-zinc-500 block">Ledger Updated</span>
+                    <span id="last-updated" class="text-zinc-200">--</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- KPI Strip -->
+        <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Total Equity</span>
+                <div id="kpi-equity" class="text-xl font-bold font-mono text-white mt-1">--</div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Liquid Cash</span>
+                <div id="kpi-cash" class="text-xl font-bold font-mono text-emerald-400 mt-1">--</div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Holdings Value</span>
+                <div id="kpi-invested" class="text-xl font-bold font-mono text-amber-400 mt-1">--</div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Unrealized P&L</span>
+                <div id="kpi-unrealized" class="text-xl font-bold font-mono text-white mt-1">--</div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Realized P&L</span>
+                <div id="kpi-realized" class="text-xl font-bold font-mono text-white mt-1">--</div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <span class="text-xs text-zinc-400">Win Rate (Closed)</span>
+                <div id="kpi-winrate" class="text-xl font-bold font-mono text-indigo-400 mt-1">--</div>
+                <span id="kpi-winratio" class="text-[11px] text-zinc-500 font-mono">0W / 0L</span>
+            </div>
+        </section>
+
+        <!-- Charts Row -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="font-bold text-white text-sm">📈 Cumulative Realized P&L Curve</h2>
+                    <span id="chart-pnl-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">₹0.00</span>
+                </div>
+                <div id="chart-equity" class="h-64"></div>
+            </div>
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                <h2 class="font-bold text-white text-sm mb-2">🥧 Capital Allocation</h2>
+                <div id="chart-allocation" class="h-64"></div>
+            </div>
+        </section>
+
+        <!-- Symbol P&L Chart -->
+        <section class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <h2 class="font-bold text-white text-sm mb-2">📊 Realized P&L by Symbol</h2>
+            <div id="chart-symbols" class="h-56"></div>
+        </section>
+
+        <!-- Active Positions -->
+        <section class="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="font-bold text-white text-sm">💼 Active Positions</h2>
+                <span id="positions-count" class="text-xs font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">0 Open</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs font-mono">
+                    <thead class="text-zinc-400 border-b border-zinc-800">
+                        <tr>
+                            <th class="py-2 px-3 text-left">Symbol</th>
+                            <th class="py-2 px-3 text-left">Style</th>
+                            <th class="py-2 px-3 text-right">Qty</th>
+                            <th class="py-2 px-3 text-right">Avg Price</th>
+                            <th class="py-2 px-3 text-right">LTP</th>
+                            <th class="py-2 px-3 text-right">SL / Target</th>
+                            <th class="py-2 px-3 text-right">Market Val</th>
+                            <th class="py-2 px-3 text-right">Unrealized P&L</th>
+                        </tr>
+                    </thead>
+                    <tbody id="positions-tbody" class="divide-y divide-zinc-800/60">
+                        <tr><td colspan="8" class="py-6 text-center text-zinc-500 font-sans">Loading positions...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Executed Orders Ledger -->
+        <section class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <h2 class="font-bold text-white text-sm">🧾 Executed Orders & Audit Trail</h2>
+                    <span id="trades-count" class="text-xs font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">0</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input id="search-input" oninput="renderTrades()" type="text" placeholder="Search symbol..."
+                        class="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-600 font-mono">
+                    <button onclick="setFilter('ALL')" id="flt-ALL" class="px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-700 text-white">ALL</button>
+                    <button onclick="setFilter('BUY')" id="flt-BUY" class="px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400">BUY</button>
+                    <button onclick="setFilter('SELL')" id="flt-SELL" class="px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400">SELL</button>
+                    <button onclick="setFilter('PROFIT')" id="flt-PROFIT" class="px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400">PROFIT</button>
+                    <button onclick="setFilter('LOSS')" id="flt-LOSS" class="px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400">LOSS</button>
+                    <button onclick="exportCSV()" class="px-2.5 py-1 rounded text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">⬇ CSV</button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto max-h-96 overflow-y-auto">
+                <table class="w-full text-xs font-mono">
+                    <thead class="text-zinc-400 border-b border-zinc-800 sticky top-0 bg-zinc-900">
+                        <tr>
+                            <th class="py-2 px-3 text-left">Time (IST)</th>
+                            <th class="py-2 px-3 text-left">Symbol</th>
+                            <th class="py-2 px-3 text-center">Side</th>
+                            <th class="py-2 px-3 text-left">Style</th>
+                            <th class="py-2 px-3 text-right">Qty</th>
+                            <th class="py-2 px-3 text-right">Price</th>
+                            <th class="py-2 px-3 text-right">Charges</th>
+                            <th class="py-2 px-3 text-right">Realized P&L</th>
+                            <th class="py-2 px-3 text-left">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trades-tbody" class="divide-y divide-zinc-800/60">
+                        <tr><td colspan="9" class="py-6 text-center text-zinc-500 font-sans">Loading trade ledger...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="border-t border-zinc-800/80 py-4 px-6 text-center text-xs text-zinc-500">
+        Quant_Bot Cloud View • Auto-refreshes every 60s from GitHub <code>state</code> branch • Read-Only (manage trades via local dashboard or GitHub Actions)
+    </footer>
+
+    <script>
+        const REPO_RAW = "https://raw.githubusercontent.com/ClassyMuhi/Quant_Bot";
+        const STATE_ACCOUNT_URL = `${REPO_RAW}/state/paper_account.json`;
+        const STATE_META_URL = `${REPO_RAW}/state/autopilot_state.json`;
+        const MAIN_ACCOUNT_FALLBACK_URL = `${REPO_RAW}/main/data/paper_trading/paper_account.json`;
+
+        let allTrades = [];
+        let activeFilter = 'ALL';
+        let chartEquity = null;
+        let chartAllocation = null;
+        let chartSymbols = null;
+
+        function fmtINR(val, showSign = false) {
+            const num = Number(val || 0);
+            const absStr = Math.abs(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (showSign) return (num >= 0 ? '+₹' : '-₹') + absStr;
+            return (num < 0 ? '-₹' : '₹') + absStr;
+        }
+
+        function fmtIST(iso) {
+            if (!iso) return '--';
+            try {
+                const d = new Date(iso);
+                if (isNaN(d.getTime())) return String(iso);
+                return d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true });
+            } catch {
+                return String(iso);
+            }
+        }
+
+        async function fetchJsonNoCache(url) {
+            const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+
+        async function loadDashboard() {
+            const badgeText = document.getElementById('source-text');
+            const badgeDot = document.getElementById('source-dot');
+
+            let account = null;
+            let meta = null;
+            let sourceLabel = 'STATE BRANCH';
+
+            try {
+                account = await fetchJsonNoCache(STATE_ACCOUNT_URL);
+            } catch {
+                try {
+                    account = await fetchJsonNoCache(MAIN_ACCOUNT_FALLBACK_URL);
+                    sourceLabel = 'MAIN FALLBACK';
+                } catch (err) {
+                    badgeText.textContent = 'OFFLINE';
+                    badgeDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                    console.error('Failed to load account JSON:', err);
+                    return;
+                }
+            }
+
+            try {
+                meta = await fetchJsonNoCache(STATE_META_URL);
+            } catch {
+                meta = null;
+            }
+
+            badgeText.textContent = sourceLabel;
+            badgeDot.className = sourceLabel === 'STATE BRANCH'
+                ? 'w-2 h-2 rounded-full bg-emerald-400 pill-pulse'
+                : 'w-2 h-2 rounded-full bg-amber-400';
+
+            renderAccount(account, meta);
+        }
+
+        function renderAccount(account, meta) {
+            const cash = Number(account.cash || 0);
+            const realizedPnl = Number(account.realized_pnl || 0);
+            const holdings = account.holdings || {};
+            const trades = Array.isArray(account.trades) ? account.trades : [];
+            allTrades = [...trades].reverse();
+
+            // Auto-Pilot status bar
+            document.getElementById('last-updated').textContent = fmtIST(account.last_updated);
+            if (meta) {
+                document.getElementById('ap-status').textContent = meta.last_status || 'READY';
+                document.getElementById('ap-mode').textContent = meta.last_trading_style || 'INTRADAY';
+                document.getElementById('ap-cycles').textContent = meta.total_cycles ?? 0;
+                document.getElementById('ap-last-run').textContent = meta.last_run_ist || '--';
+            } else {
+                document.getElementById('ap-status').textContent = 'Awaiting first Actions run';
+                document.getElementById('ap-mode').textContent = 'STANDBY';
+            }
+
+            // Holdings calculations
+            const holdingEntries = Object.entries(holdings);
+            let invested = 0;
+            let unrealized = 0;
+            holdingEntries.forEach(([, h]) => {
+                const qty = Number(h.quantity || 0);
+                const avg = Number(h.avg_price || 0);
+                const ltp = Number(h.current_price || avg);
+                invested += Number(h.market_value ?? (qty * ltp));
+                unrealized += Number(h.unrealized_pnl ?? ((ltp - avg) * qty));
+            });
+
+            const totalEquity = cash + invested;
+            document.getElementById('kpi-equity').textContent = fmtINR(totalEquity);
+            document.getElementById('kpi-cash').textContent = fmtINR(cash);
+            document.getElementById('kpi-invested').textContent = fmtINR(invested);
+
+            const unEl = document.getElementById('kpi-unrealized');
+            unEl.textContent = fmtINR(unrealized, true);
+            unEl.className = 'text-xl font-bold font-mono mt-1 ' + (unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+            const reEl = document.getElementById('kpi-realized');
+            reEl.textContent = fmtINR(realizedPnl, true);
+            reEl.className = 'text-xl font-bold font-mono mt-1 ' + (realizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400');
+
+            // Win rate from SELL trades
+            const closed = trades.filter(t => String(t.side || '').toUpperCase() === 'SELL');
+            const wins = closed.filter(t => Number(t.realized_pnl || 0) > 0).length;
+            const losses = closed.filter(t => Number(t.realized_pnl || 0) < 0).length;
+            const winRate = closed.length > 0 ? ((wins / closed.length) * 100).toFixed(1) : '0.0';
+            document.getElementById('kpi-winrate').textContent = `${winRate}%`;
+            document.getElementById('kpi-winratio').textContent = `${wins}W / ${losses}L`;
+
+            // Render positions table
+            document.getElementById('positions-count').textContent = `${holdingEntries.length} Open`;
+            const posBody = document.getElementById('positions-tbody');
+            if (holdingEntries.length === 0) {
+                posBody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-zinc-500 font-sans">No open positions (100% Cash).</td></tr>';
+            } else {
+                posBody.innerHTML = holdingEntries.map(([sym, h]) => {
+                    const qty = Number(h.quantity || 0);
+                    const avg = Number(h.avg_price || 0);
+                    const ltp = Number(h.current_price || avg);
+                    const mval = Number(h.market_value ?? (qty * ltp));
+                    const upnl = Number(h.unrealized_pnl ?? ((ltp - avg) * qty));
+                    const sltp = `${h.sl_price ? '₹' + Number(h.sl_price).toFixed(1) : '--'} / ${h.target_price ? '₹' + Number(h.target_price).toFixed(1) : '--'}`;
+                    const c = upnl >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                    return `<tr class="hover:bg-zinc-800/40">
+                        <td class="py-2 px-3 font-bold text-white">${sym}</td>
+                        <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded bg-zinc-800 text-[10px] text-zinc-300">${h.trading_style || 'INTRADAY'}</span></td>
+                        <td class="py-2 px-3 text-right">${qty}</td>
+                        <td class="py-2 px-3 text-right text-zinc-400">${fmtINR(avg)}</td>
+                        <td class="py-2 px-3 text-right text-white">${fmtINR(ltp)}</td>
+                        <td class="py-2 px-3 text-right text-zinc-400">${sltp}</td>
+                        <td class="py-2 px-3 text-right text-zinc-300">${fmtINR(mval)}</td>
+                        <td class="py-2 px-3 text-right font-bold ${c}">${fmtINR(upnl, true)}</td>
+                    </tr>`;
+                }).join('');
+            }
+
+            renderTrades();
+            renderCharts(trades, cash, invested);
+        }
+
+        function setFilter(flt) {
+            activeFilter = flt;
+            ['ALL', 'BUY', 'SELL', 'PROFIT', 'LOSS'].forEach(k => {
+                const btn = document.getElementById(`flt-${k}`);
+                btn.className = k === flt
+                    ? 'px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-700 text-white font-semibold'
+                    : 'px-2.5 py-1 rounded text-[11px] font-mono bg-zinc-800 text-zinc-400 hover:text-white';
+            });
+            renderTrades();
+        }
+
+        function renderTrades() {
+            const q = (document.getElementById('search-input').value || '').trim().toUpperCase();
+            const filtered = allTrades.filter(t => {
+                const side = String(t.side || '').toUpperCase();
+                const pnl = Number(t.realized_pnl || 0);
+                if (q && !String(t.symbol || '').toUpperCase().includes(q)) return false;
+                if (activeFilter === 'BUY' && side !== 'BUY') return false;
+                if (activeFilter === 'SELL' && side !== 'SELL') return false;
+                if (activeFilter === 'PROFIT' && !(side === 'SELL' && pnl > 0)) return false;
+                if (activeFilter === 'LOSS' && !(side === 'SELL' && pnl < 0)) return false;
+                return true;
+            });
+
+            document.getElementById('trades-count').textContent = `${filtered.length}`;
+            const tbody = document.getElementById('trades-tbody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-zinc-500 font-sans">No matching orders found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => {
+                const side = String(t.side || 'BUY').toUpperCase();
+                const pnl = Number(t.realized_pnl || 0);
+                const sideBadge = side === 'BUY'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px]">BUY</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px]">SELL</span>';
+                const pnlHtml = side === 'SELL'
+                    ? `<span class="font-bold ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtINR(pnl, true)}</span>`
+                    : '<span class="text-zinc-600">--</span>';
+                return `<tr class="hover:bg-zinc-800/40">
+                    <td class="py-2 px-3 text-zinc-400 whitespace-nowrap">${fmtIST(t.timestamp)}</td>
+                    <td class="py-2 px-3 font-bold text-white">${t.symbol || '--'}</td>
+                    <td class="py-2 px-3 text-center">${sideBadge}</td>
+                    <td class="py-2 px-3 text-zinc-400">${t.trading_style || 'INTRADAY'}</td>
+                    <td class="py-2 px-3 text-right">${t.quantity || 0}</td>
+                    <td class="py-2 px-3 text-right text-zinc-200">${fmtINR(t.price)}</td>
+                    <td class="py-2 px-3 text-right text-zinc-400">${fmtINR(t.taxes_and_charges)}</td>
+                    <td class="py-2 px-3 text-right">${pnlHtml}</td>
+                    <td class="py-2 px-3 text-zinc-400 font-sans max-w-xs truncate" title="${(t.notes || '').replace(/"/g, '&quot;')}">${t.notes || ''}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function renderCharts(trades, cash, invested) {
+            // 1. Cumulative realized P&L curve
+            let cum = 0;
+            const labels = [];
+            const curve = [];
+            trades.forEach(t => {
+                cum += Number(t.realized_pnl || 0);
+                labels.push(fmtIST(t.timestamp));
+                curve.push(Number(cum.toFixed(2)));
+            });
+            const pnlBadge = document.getElementById('chart-pnl-badge');
+            pnlBadge.textContent = fmtINR(cum, true);
+            pnlBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded ' + (cum >= 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400');
+
+            const eqOpts = {
+                chart: { type: 'area', height: 240, background: 'transparent', toolbar: { show: false }, foreColor: '#a1a1aa' },
+                series: [{ name: 'Cumulative P&L', data: curve.length ? curve : [0] }],
+                xaxis: { categories: labels.length ? labels : ['Start'], labels: { show: false } },
+                yaxis: { labels: { formatter: v => '₹' + Number(v).toFixed(0) } },
+                stroke: { curve: 'smooth', width: 2 },
+                colors: [cum >= 0 ? '#10b981' : '#f43f5e'],
+                fill: { type: 'gradient', gradient: { opacityFrom: 0.35, opacityTo: 0.02 } },
+                grid: { borderColor: '#27272a' },
+                theme: { mode: 'dark' }
+            };
+            if (chartEquity) chartEquity.destroy();
+            chartEquity = new ApexCharts(document.querySelector('#chart-equity'), eqOpts);
+            chartEquity.render();
+
+            // 2. Capital allocation donut
+            const allocOpts = {
+                chart: { type: 'donut', height: 240, background: 'transparent', foreColor: '#a1a1aa' },
+                series: [Number(cash.toFixed(2)), Number(invested.toFixed(2))],
+                labels: ['Liquid Cash', 'Active Holdings'],
+                colors: ['#10b981', '#f59e0b'],
+                legend: { position: 'bottom' },
+                dataLabels: { enabled: true },
+                theme: { mode: 'dark' },
+                stroke: { colors: ['#18181b'] }
+            };
+            if (chartAllocation) chartAllocation.destroy();
+            chartAllocation = new ApexCharts(document.querySelector('#chart-allocation'), allocOpts);
+            chartAllocation.render();
+
+            // 3. Symbol realized P&L bar chart
+            const symMap = {};
+            trades.forEach(t => {
+                if (String(t.side || '').toUpperCase() === 'SELL') {
+                    const s = t.symbol || 'OTHER';
+                    symMap[s] = Number(((symMap[s] || 0) + Number(t.realized_pnl || 0)).toFixed(2));
+                }
+            });
+            const syms = Object.keys(symMap);
+            const vals = syms.map(s => symMap[s]);
+            const symColors = vals.map(v => v >= 0 ? '#10b981' : '#f43f5e');
+
+            const symOpts = {
+                chart: { type: 'bar', height: 210, background: 'transparent', toolbar: { show: false }, foreColor: '#a1a1aa' },
+                series: [{ name: 'Realized P&L', data: vals.length ? vals : [0] }],
+                xaxis: { categories: syms.length ? syms : ['No closed trades'] },
+                plotOptions: { bar: { distributed: true, borderRadius: 4, columnWidth: '45%' } },
+                colors: symColors.length ? symColors : ['#3f3f46'],
+                legend: { show: false },
+                grid: { borderColor: '#27272a' },
+                yaxis: { labels: { formatter: v => '₹' + Number(v).toFixed(0) } },
+                theme: { mode: 'dark' }
+            };
+            if (chartSymbols) chartSymbols.destroy();
+            chartSymbols = new ApexCharts(document.querySelector('#chart-symbols'), symOpts);
+            chartSymbols.render();
+        }
+
+        function exportCSV() {
+            const headers = ['timestamp', 'symbol', 'side', 'trading_style', 'quantity', 'price', 'taxes_and_charges', 'realized_pnl', 'notes'];
+            const rows = [headers.join(',')];
+            allTrades.forEach(t => {
+                rows.push(headers.map(h => `"${String(t[h] ?? '').replace(/"/g, '""')}"`).join(','));
+            });
+            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `quantbot_trades_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        loadDashboard();
+        setInterval(loadDashboard, 60000);
+    </script>
+</body>
+</html>

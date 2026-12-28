@@ -1,0 +1,123 @@
+name: Quant_Bot Auto-Pilot Cycle
+
+on:
+  schedule:
+    # 09:00 AM IST (03:30 UTC), Mon-Fri - pre-market boot & sync
+    - cron: "30 3 * * 1-5"
+    # 09:15, 09:20, 09:25 AM IST (03:45-03:55 UTC), Mon-Fri
+    - cron: "45,50,55 3 * * 1-5"
+    # 09:30 AM - 03:25 PM IST (04:00-09:55 UTC), Mon-Fri (includes 03:20 PM square-off)
+    - cron: "*/5 4-9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force_run:
+        description: "Bypass weekend/holiday market guard"
+        required: false
+        default: false
+        type: boolean
+      trading_style:
+        description: "Override mode (INTRADAY or DELIVERY)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: autopilot-trading-cycle
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run-cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore state from orphan 'state' branch
+        run: |
+          mkdir -p data/paper_trading
+          if git ls-remote --exit-code --heads origin state >/dev/null 2>&1; then
+            git fetch origin state --depth=1
+            mkdir -p /tmp/qb_state
+            git --work-tree=/tmp/qb_state checkout origin/state -- . || true
+            if [ -f /tmp/qb_state/paper_account.json ]; then
+              cp /tmp/qb_state/paper_account.json data/paper_trading/paper_account.json
+              echo "Restored paper_account.json from state branch."
+            fi
+            if [ -f /tmp/qb_state/autopilot_state.json ]; then
+              cp /tmp/qb_state/autopilot_state.json data/paper_trading/autopilot_state.json
+              echo "Restored autopilot_state.json from state branch."
+            fi
+          else
+            echo "No remote 'state' branch yet; starting from current repository state."
+          fi
+
+      - name: Execute Auto-Pilot cycle
+        env:
+          MEGABULL_API_KEY: ${{ secrets.MEGABULL_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          AUTOPILOT_ENABLED: ${{ vars.AUTOPILOT_ENABLED || 'true' }}
+          TRADING_STYLE: ${{ github.event.inputs.trading_style || vars.TRADING_STYLE || 'INTRADAY' }}
+          ALLOCATED_CAPITAL: ${{ vars.ALLOCATED_CAPITAL || '100000' }}
+          RISK_PER_TRADE_PCT: ${{ vars.RISK_PER_TRADE_PCT || '1.5' }}
+          MAX_ACTIVE_POSITIONS: ${{ vars.MAX_ACTIVE_POSITIONS || '3' }}
+          MIN_CONFIDENCE: ${{ vars.MIN_CONFIDENCE || '0.65' }}
+          START_TIME_IST: ${{ vars.START_TIME_IST || '09:30' }}
+          END_TIME_IST: ${{ vars.END_TIME_IST || '14:30' }}
+          SQUARE_OFF_TIME_IST: ${{ vars.SQUARE_OFF_TIME_IST || '15:20' }}
+          NSE_HOLIDAYS: ${{ vars.NSE_HOLIDAYS || '' }}
+          CYCLE_SECONDS: ${{ vars.CYCLE_SECONDS || '0' }}
+          POLL_INTERVAL_SECONDS: ${{ vars.POLL_INTERVAL_SECONDS || '60' }}
+          FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
+        run: python scripts/run_autopilot_cycle.py
+
+      - name: Persist state to orphan 'state' branch
+        if: always()
+        run: |
+          if [ ! -f data/paper_trading/paper_account.json ] && [ ! -f data/paper_trading/autopilot_state.json ]; then
+            echo "No state files to persist."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          WORKTREE_DIR=$(mktemp -d)
+          if git ls-remote --exit-code --heads origin state >/dev/null 2>&1; then
+            git fetch origin state --depth=1
+            git worktree add -B state "$WORKTREE_DIR" origin/state
+          else
+            git worktree add --orphan -b state "$WORKTREE_DIR"
+            rm -rf "$WORKTREE_DIR"/*
+          fi
+
+          cp -f data/paper_trading/paper_account.json "$WORKTREE_DIR/paper_account.json" 2>/dev/null || true
+          cp -f data/paper_trading/autopilot_state.json "$WORKTREE_DIR/autopilot_state.json" 2>/dev/null || true
+
+          cd "$WORKTREE_DIR"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No state changes to commit."
+          else
+            git commit -m "chore(state): autopilot update $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M IST')"
+            git push origin state
+          fi
