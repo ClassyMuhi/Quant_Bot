@@ -1,13 +1,6 @@
 name: Quant_Bot Auto-Pilot Cycle
 
 on:
-  schedule:
-    # 09:00 AM IST (03:30 UTC), Mon-Fri - pre-market boot & sync
-    - cron: "30 3 * * 1-5"
-    # 09:15, 09:20, 09:25 AM IST (03:45-03:55 UTC), Mon-Fri
-    - cron: "45,50,55 3 * * 1-5"
-    # 09:30 AM - 03:25 PM IST (04:00-09:55 UTC), Mon-Fri (includes 03:20 PM square-off)
-    - cron: "*/5 4-9 * * 1-5"
   workflow_dispatch:
     inputs:
       force_run:
